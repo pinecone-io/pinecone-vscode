@@ -19,6 +19,27 @@
         return div.innerHTML;
     }
 
+    /**
+     * Returns the URL only if it is an absolute http(s) URL, otherwise null.
+     * Prevents javascript:/data: XSS and open-redirect via untrusted signed URLs.
+     * @param {unknown} url
+     * @returns {string|null}
+     */
+    function safeHttpUrl(url) {
+        if (typeof url !== 'string' || url.length === 0) {
+            return null;
+        }
+        try {
+            const parsed = new URL(url);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.href;
+            }
+        } catch (e) {
+            // Not a valid absolute URL.
+        }
+        return null;
+    }
+
     function showError(message) {
         errorDiv.textContent = message || 'Unknown error';
         errorDiv.classList.remove('hidden');
@@ -73,7 +94,7 @@
             if (rawValue instanceof HTMLElement) {
                 valueCell.appendChild(rawValue);
             } else {
-                valueCell.innerHTML = escapeHtml(rawValue);
+                valueCell.textContent = String(rawValue ?? '');
             }
             row.appendChild(valueCell);
 
@@ -82,12 +103,13 @@
     }
 
     function signedUrlNode(url) {
-        if (!url) {
+        const safe = safeHttpUrl(url);
+        if (!safe) {
             return 'Not available';
         }
         const link = document.createElement('a');
-        link.href = url;
-        link.textContent = url;
+        link.href = safe;
+        link.textContent = safe;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         return link;
@@ -164,9 +186,10 @@
         messageNode.textContent = message || 'Preview is unavailable for this file.';
         container.appendChild(messageNode);
 
-        if (signedUrl) {
+        const safeDownloadUrl = safeHttpUrl(signedUrl);
+        if (safeDownloadUrl) {
             const downloadLink = document.createElement('a');
-            downloadLink.href = signedUrl;
+            downloadLink.href = safeDownloadUrl;
             downloadLink.textContent = 'Download file';
             downloadLink.target = '_blank';
             downloadLink.rel = 'noopener noreferrer';
@@ -185,6 +208,8 @@
     });
 
     window.addEventListener('message', event => {
+        // Only accept messages from the extension host (same origin as this webview).
+        if (event.origin !== window.origin) { return; }
         const message = event.data;
         switch (message.command) {
             case 'details':

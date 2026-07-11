@@ -376,7 +376,8 @@ suite('API Clients (Production Classes)', () => {
                 multimodal: true
             });
             const api = new AssistantApi(client as unknown as PineconeClient);
-            const tmpPath = path.join(os.tmpdir(), `pc-upload-${Date.now()}.txt`);
+            const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-upload-'));
+            const tmpPath = path.join(tmpDir, 'upload.txt');
             fs.writeFileSync(tmpPath, 'hello', 'utf8');
 
             try {
@@ -388,7 +389,7 @@ suite('API Clients (Production Classes)', () => {
                     true
                 );
             } finally {
-                fs.unlinkSync(tmpPath);
+                fs.rmSync(tmpDir, { recursive: true, force: true });
             }
 
             assert.strictEqual(client.calls[0].method, 'POST');

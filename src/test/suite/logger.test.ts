@@ -8,7 +8,7 @@
  */
 
 import * as assert from 'assert';
-import { LogLevel, Logger } from '../../utils/logger';
+import { LogLevel, Logger, redactSensitive } from '../../utils/logger';
 
 /**
  * Mock logger for testing log output without console side effects.
@@ -196,6 +196,56 @@ suite('Logger Utility Tests', () => {
             assert.strictEqual(mockLogger.logs.length, 2);
             assert.ok(mockLogger.logs[0].message.includes('[Auth]'));
             assert.ok(mockLogger.logs[1].message.includes('[API]'));
+        });
+    });
+
+    suite('Sensitive Data Redaction', () => {
+
+        test('redacts API key values from logged objects', () => {
+            const result = redactSensitive({
+                api_keys: [{ id: 'k1', value: 'sk-super-secret' }],
+                project_api_keys: { proj: { value: 'sk-another-secret' } }
+            }) as Record<string, unknown>;
+
+            const serialized = JSON.stringify(result);
+            assert.ok(!serialized.includes('sk-super-secret'), 'api key value must not appear');
+            assert.ok(!serialized.includes('sk-another-secret'), 'managed key value must not appear');
+            assert.ok(serialized.includes('[REDACTED]'), 'redaction marker expected');
+        });
+
+        test('redacts common secret-bearing keys', () => {
+            const result = redactSensitive({
+                apiKey: 'a', token: 'b', password: 'c', secret: 'd',
+                authorization: 'Bearer e', clientSecret: 'f'
+            }) as Record<string, unknown>;
+
+            assert.strictEqual(result.apiKey, '[REDACTED]');
+            assert.strictEqual(result.token, '[REDACTED]');
+            assert.strictEqual(result.password, '[REDACTED]');
+            assert.strictEqual(result.secret, '[REDACTED]');
+            assert.strictEqual(result.authorization, '[REDACTED]');
+            assert.strictEqual(result.clientSecret, '[REDACTED]');
+        });
+
+        test('preserves non-sensitive fields and primitives', () => {
+            assert.strictEqual(redactSensitive('plain string'), 'plain string');
+            assert.strictEqual(redactSensitive(42), 42);
+            assert.strictEqual(redactSensitive(null), null);
+
+            const result = redactSensitive({
+                name: 'my-index', count: 3, nested: { host: 'x.pinecone.io' }
+            }) as Record<string, unknown>;
+            assert.strictEqual(result.name, 'my-index');
+            assert.strictEqual(result.count, 3);
+            assert.deepStrictEqual(result.nested, { host: 'x.pinecone.io' });
+        });
+
+        test('handles circular references without throwing', () => {
+            const obj: Record<string, unknown> = { name: 'a' };
+            obj.self = obj;
+            const result = redactSensitive(obj) as Record<string, unknown>;
+            assert.strictEqual(result.name, 'a');
+            assert.strictEqual(result.self, '[Circular]');
         });
     });
 
