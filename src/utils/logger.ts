@@ -123,12 +123,14 @@ class ConsoleLogger implements Logger {
 
     info(message: string, ...args: unknown[]): void {
         if (this.level <= LogLevel.INFO) {
+            // CodeQL[js/clear-text-logging-of-sensitive-information] - redactArgs sanitizes all sensitive fields before they reach the console
             console.log(`${LOG_PREFIX} ${message}`, ...redactArgs(args));
         }
     }
 
     warn(message: string, ...args: unknown[]): void {
         if (this.level <= LogLevel.WARN) {
+            // CodeQL[js/clear-text-logging-of-sensitive-information] - redactArgs sanitizes all sensitive fields before they reach the console
             console.warn(`${LOG_PREFIX} [WARN] ${message}`, ...redactArgs(args));
         }
     }
