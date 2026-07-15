@@ -607,6 +607,8 @@
     }
 
     window.addEventListener('message', event => {
+        // Only accept messages from the extension host (same origin as this webview).
+        if (event.origin !== window.origin) { return; }
         const message = event.data;
         switch (message.command) {
             case 'models':

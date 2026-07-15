@@ -39,8 +39,10 @@
     function populateModels(models) {
         modelSelect.innerHTML = '';
         
-        // Group models by provider
-        const providers = {};
+        // Group models by provider. Use a null-prototype object so an
+        // attacker-controlled provider name (e.g. "__proto__") cannot pollute
+        // Object.prototype.
+        const providers = Object.create(null);
         models.forEach(model => {
             if (!providers[model.provider]) {
                 providers[model.provider] = [];
@@ -142,6 +144,8 @@
 
     // Handle messages from the extension
     window.addEventListener('message', event => {
+        // Only accept messages from the extension host (same origin as this webview).
+        if (event.origin !== window.origin) { return; }
         const message = event.data;
 
         switch (message.command) {
@@ -220,7 +224,7 @@
                     const fileName = ref.file && ref.file.name ? ref.file.name : 'Unknown';
                     let refText = escapeHtml(fileName);
                     if (ref.pages) {
-                        refText += ` (p. ${ref.pages.join(', ')})`;
+                        refText += escapeHtml(` (p. ${ref.pages.join(', ')})`);
                     }
                     return `<div class="citation-item">[${index + 1}] ${refText}</div>`;
                 }).join('');
@@ -444,7 +448,7 @@
                 citation.references.forEach(ref => {
                     let refText = escapeHtml(ref.file ? ref.file.name : 'Unknown');
                     if (ref.pages) {
-                        refText += ` (p. ${ref.pages.join(', ')})`;
+                        refText += escapeHtml(` (p. ${ref.pages.join(', ')})`);
                     }
                     html += `<div class="citation-item">[${index + 1}] ${refText}</div>`;
                 });
